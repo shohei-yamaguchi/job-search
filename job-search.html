@@ -1,0 +1,793 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SHIGOTO — 求人一括検索</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@300;400;500;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0a0f;
+    --surface: #12121a;
+    --surface2: #1a1a26;
+    --border: #2a2a3e;
+    --accent: #4fffb0;
+    --accent2: #7b61ff;
+    --accent3: #ff6b6b;
+    --text: #e8e8f0;
+    --text-muted: #6b6b8a;
+    --text-dim: #3a3a5a;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Noto Sans JP', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Grid background */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(var(--border) 1px, transparent 1px),
+      linear-gradient(90deg, var(--border) 1px, transparent 1px);
+    background-size: 60px 60px;
+    opacity: 0.3;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .container {
+    position: relative;
+    z-index: 1;
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 48px 24px 80px;
+  }
+
+  /* Header */
+  header {
+    margin-bottom: 48px;
+    animation: fadeDown 0.6s ease both;
+  }
+
+  .logo {
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 4px;
+    color: var(--accent);
+    text-transform: uppercase;
+    margin-bottom: 16px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .logo::before {
+    content: '';
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    background: var(--accent);
+    border-radius: 50%;
+    animation: pulse 2s ease infinite;
+  }
+
+  h1 {
+    font-size: clamp(36px, 7vw, 64px);
+    font-weight: 700;
+    line-height: 1.05;
+    letter-spacing: -2px;
+    margin-bottom: 12px;
+  }
+
+  h1 .highlight {
+    color: var(--accent);
+    position: relative;
+  }
+
+  .subtitle {
+    font-size: 14px;
+    color: var(--text-muted);
+    font-weight: 300;
+    letter-spacing: 1px;
+  }
+
+  /* Search area */
+  .search-section {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 32px;
+    margin-bottom: 32px;
+    animation: fadeUp 0.6s 0.1s ease both;
+  }
+
+  .fields-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    margin-bottom: 24px;
+  }
+
+  @media (max-width: 600px) {
+    .fields-grid { grid-template-columns: 1fr; }
+  }
+
+  .field-group {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .field-group.full { grid-column: 1 / -1; }
+
+  label {
+    font-family: 'Space Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 2px;
+    color: var(--text-muted);
+    text-transform: uppercase;
+  }
+
+  input, select {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text);
+    font-family: 'Noto Sans JP', sans-serif;
+    font-size: 15px;
+    padding: 12px 16px;
+    width: 100%;
+    outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s;
+    appearance: none;
+  }
+
+  input:focus, select:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(79,255,176,0.1);
+  }
+
+  input::placeholder { color: var(--text-dim); }
+
+  /* Site selector */
+  .sites-section {
+    margin-bottom: 24px;
+  }
+
+  .sites-label {
+    font-family: 'Space Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 2px;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    margin-bottom: 12px;
+    display: block;
+  }
+
+  .sites-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .site-chip {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 100px;
+    padding: 7px 14px;
+    cursor: pointer;
+    transition: all 0.2s;
+    user-select: none;
+  }
+
+  .site-chip input[type="checkbox"] { display: none; }
+
+  .site-chip .dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--text-dim);
+    transition: background 0.2s;
+  }
+
+  .site-chip span {
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--text-muted);
+    transition: color 0.2s;
+    white-space: nowrap;
+  }
+
+  .site-chip.active {
+    border-color: var(--accent);
+    background: rgba(79,255,176,0.08);
+  }
+
+  .site-chip.active .dot { background: var(--accent); }
+  .site-chip.active span { color: var(--accent); }
+
+  .site-chip:hover:not(.active) {
+    border-color: var(--text-dim);
+    background: var(--surface);
+  }
+
+  /* Controls */
+  .controls {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+
+  .btn-all {
+    background: none;
+    border: 1px solid var(--border);
+    color: var(--text-muted);
+    border-radius: 8px;
+    padding: 10px 18px;
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 1px;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .btn-all:hover {
+    border-color: var(--text-muted);
+    color: var(--text);
+  }
+
+  .btn-search {
+    flex: 1;
+    min-width: 160px;
+    background: var(--accent);
+    border: none;
+    color: #0a0a0f;
+    border-radius: 10px;
+    padding: 14px 28px;
+    font-family: 'Noto Sans JP', sans-serif;
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.2s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+  }
+
+  .btn-search:hover {
+    background: #6fffbf;
+    transform: translateY(-1px);
+    box-shadow: 0 8px 24px rgba(79,255,176,0.3);
+  }
+
+  .btn-search:active { transform: translateY(0); }
+
+  .btn-search svg { transition: transform 0.2s; }
+  .btn-search:hover svg { transform: translateX(3px); }
+
+  /* Results */
+  .results-section {
+    animation: fadeUp 0.4s ease both;
+  }
+
+  .results-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 16px;
+  }
+
+  .results-title {
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 2px;
+    color: var(--text-muted);
+    text-transform: uppercase;
+  }
+
+  .result-count {
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    color: var(--accent);
+  }
+
+  .results-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .result-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px 20px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    cursor: pointer;
+    text-decoration: none;
+    transition: all 0.2s;
+    animation: fadeUp 0.3s ease both;
+  }
+
+  .result-card:hover {
+    border-color: var(--accent);
+    background: rgba(79,255,176,0.04);
+    transform: translateX(4px);
+  }
+
+  .result-card:nth-child(1) { animation-delay: 0.0s; }
+  .result-card:nth-child(2) { animation-delay: 0.05s; }
+  .result-card:nth-child(3) { animation-delay: 0.1s; }
+  .result-card:nth-child(4) { animation-delay: 0.15s; }
+  .result-card:nth-child(5) { animation-delay: 0.2s; }
+  .result-card:nth-child(6) { animation-delay: 0.25s; }
+  .result-card:nth-child(7) { animation-delay: 0.3s; }
+  .result-card:nth-child(8) { animation-delay: 0.35s; }
+  .result-card:nth-child(9) { animation-delay: 0.4s; }
+  .result-card:nth-child(10) { animation-delay: 0.45s; }
+
+  .site-icon {
+    width: 40px;
+    height: 40px;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+    flex-shrink: 0;
+    font-weight: 700;
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0;
+  }
+
+  .result-info { flex: 1; }
+
+  .result-site-name {
+    font-weight: 700;
+    font-size: 14px;
+    margin-bottom: 2px;
+  }
+
+  .result-desc {
+    font-size: 12px;
+    color: var(--text-muted);
+  }
+
+  .result-arrow {
+    color: var(--text-dim);
+    transition: color 0.2s;
+    flex-shrink: 0;
+  }
+
+  .result-card:hover .result-arrow { color: var(--accent); }
+
+  /* Open all button */
+  .open-all-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    width: 100%;
+    background: none;
+    border: 1px dashed var(--accent2);
+    color: var(--accent2);
+    border-radius: 10px;
+    padding: 14px;
+    font-family: 'Noto Sans JP', sans-serif;
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s;
+    margin-top: 12px;
+  }
+
+  .open-all-btn:hover {
+    background: rgba(123,97,255,0.1);
+    border-style: solid;
+  }
+
+  /* Tip */
+  .tip {
+    margin-top: 24px;
+    padding: 14px 18px;
+    background: rgba(79,255,176,0.04);
+    border: 1px solid rgba(79,255,176,0.15);
+    border-radius: 10px;
+    font-size: 12px;
+    color: var(--text-muted);
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+  }
+
+  .tip-icon { color: var(--accent); flex-shrink: 0; margin-top: 1px; }
+
+  /* Popup notice */
+  .popup-notice {
+    background: rgba(255,107,107,0.1);
+    border: 1px solid rgba(255,107,107,0.3);
+    border-radius: 10px;
+    padding: 12px 16px;
+    font-size: 12px;
+    color: #ff9999;
+    margin-top: 12px;
+    display: none;
+  }
+
+  .popup-notice.visible { display: block; }
+
+  /* Animations */
+  @keyframes fadeDown {
+    from { opacity: 0; transform: translateY(-16px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(12px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.5; transform: scale(0.7); }
+  }
+
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <header>
+    <div class="logo">SHIGOTO — JOB SEARCH</div>
+    <h1>求人サイトを<br><span class="highlight">一括検索</span></h1>
+    <p class="subtitle">キーワードを入れるだけで、主要求人サイトをまとめて検索</p>
+  </header>
+
+  <div class="search-section">
+    <div class="fields-grid">
+      <div class="field-group full">
+        <label>キーワード</label>
+        <input type="text" id="keyword" placeholder="職種・スキル・会社名など" autocomplete="off">
+      </div>
+      <div class="field-group">
+        <label>勤務地</label>
+        <input type="text" id="location" placeholder="東京、大阪、リモートなど">
+      </div>
+      <div class="field-group">
+        <label>雇用形態</label>
+        <select id="employment">
+          <option value="">すべて</option>
+          <option value="正社員">正社員</option>
+          <option value="アルバイト">アルバイト・パート</option>
+          <option value="派遣">派遣社員</option>
+          <option value="契約社員">契約社員</option>
+          <option value="業務委託">業務委託・フリーランス</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="sites-section">
+      <span class="sites-label">検索するサイト</span>
+      <div class="sites-grid" id="sitesGrid"></div>
+    </div>
+
+    <div class="controls">
+      <button class="btn-all" id="toggleAll">すべて選択</button>
+      <button class="btn-search" id="searchBtn" onclick="doSearch()">
+        検索する
+        <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+          <path d="M5 12h14M12 5l7 7-7 7"/>
+        </svg>
+      </button>
+    </div>
+  </div>
+
+  <div class="results-section hidden" id="resultsSection">
+    <div class="results-header">
+      <span class="results-title">検索リンク</span>
+      <span class="result-count" id="resultCount"></span>
+    </div>
+    <div class="results-list" id="resultsList"></div>
+    <button class="open-all-btn" id="openAllBtn">
+      <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6M15 3h6v6M10 14L21 3"/>
+      </svg>
+      すべてのサイトを一括で開く
+    </button>
+    <div class="popup-notice" id="popupNotice">
+      ⚠️ ポップアップがブロックされた可能性があります。アドレスバーのアイコンから許可してください。
+    </div>
+    <div class="tip">
+      <span class="tip-icon">💡</span>
+      <span>ブラウザのポップアップブロックが有効な場合、「一括で開く」が制限されることがあります。各リンクを個別にクリックするか、ポップアップを許可してください。</span>
+    </div>
+  </div>
+</div>
+
+<script>
+const SITES = [
+  {
+    id: 'indeed',
+    name: 'Indeed',
+    desc: '世界最大級の求人検索エンジン',
+    color: '#003A9B',
+    bg: 'rgba(0,58,155,0.15)',
+    abbr: 'IN',
+    url: (kw, loc, emp) => {
+      let q = [kw, emp].filter(Boolean).join(' ');
+      return `https://jp.indeed.com/jobs?q=${enc(q)}&l=${enc(loc)}`;
+    }
+  },
+  {
+    id: 'rikunabi',
+    name: 'リクナビNEXT',
+    desc: 'リクルート運営の転職サイト',
+    color: '#e60012',
+    bg: 'rgba(230,0,18,0.12)',
+    abbr: 'RN',
+    url: (kw, loc, emp) => {
+      return `https://next.rikunabi.com/condition/searchoffer/?ncs=001&kw=${enc(kw)}&ar=${enc(loc)}`;
+    }
+  },
+  {
+    id: 'doda',
+    name: 'doda',
+    desc: '転職・求人情報サイト',
+    color: '#f57c00',
+    bg: 'rgba(245,124,0,0.12)',
+    abbr: 'DD',
+    url: (kw, loc, emp) => {
+      return `https://doda.jp/DodaFront/View/JobSearchTop/j_oc__0100/-preBtn__1/freeword__${enc(kw)}/ar__${enc(loc)}/`;
+    }
+  },
+  {
+    id: 'mynavi',
+    name: 'マイナビ転職',
+    desc: 'マイナビ運営の転職サイト',
+    color: '#00439c',
+    bg: 'rgba(0,67,156,0.12)',
+    abbr: 'MN',
+    url: (kw, loc, emp) => {
+      return `https://tenshoku.mynavi.jp/list/?jobinfo=1&kw=${enc(kw)}&la=${enc(loc)}`;
+    }
+  },
+  {
+    id: 'en',
+    name: 'エン転職',
+    desc: 'エン・ジャパンの転職サイト',
+    color: '#ff6600',
+    bg: 'rgba(255,102,0,0.12)',
+    abbr: 'EN',
+    url: (kw, loc, emp) => {
+      return `https://employment.en-japan.com/engineerchiban/search/?searchkeyword=${enc(kw)}&pref=${enc(loc)}`;
+    }
+  },
+  {
+    id: 'recruit',
+    name: 'タウンワーク',
+    desc: 'アルバイト・パート求人特化',
+    color: '#d40000',
+    bg: 'rgba(212,0,0,0.12)',
+    abbr: 'TW',
+    url: (kw, loc, emp) => {
+      return `https://townwork.net/search/?keyword=${enc(kw)}&area=${enc(loc)}`;
+    }
+  },
+  {
+    id: 'hellowork',
+    name: 'ハローワーク',
+    desc: '公的職業紹介・全国対応',
+    color: '#007b43',
+    bg: 'rgba(0,123,67,0.12)',
+    abbr: 'HW',
+    url: (kw, loc, emp) => {
+      return `https://www.hellowork.mhlw.go.jp/servicef/130020.do?action=initDisp&screenId=130020&kyujinkensu=0&freeword=${enc(kw)}&region=${enc(loc)}`;
+    }
+  },
+  {
+    id: 'wantedly',
+    name: 'Wantedly',
+    desc: 'スタートアップ・ベンチャー求人',
+    color: '#21bddb',
+    bg: 'rgba(33,189,219,0.12)',
+    abbr: 'WA',
+    url: (kw, loc, emp) => {
+      return `https://www.wantedly.com/projects?query=${enc(kw)}`;
+    }
+  },
+  {
+    id: 'greennet',
+    name: 'Green',
+    desc: 'IT・Web・ゲーム業界専門',
+    color: '#5ac32c',
+    bg: 'rgba(90,195,44,0.12)',
+    abbr: 'GR',
+    url: (kw, loc, emp) => {
+      return `https://www.green-japan.com/search_id?searchkey=${enc(kw)}&searchpref=${enc(loc)}`;
+    }
+  },
+  {
+    id: 'baito',
+    name: 'バイトル',
+    desc: 'アルバイト・パート求人',
+    color: '#ff6900',
+    bg: 'rgba(255,105,0,0.12)',
+    abbr: 'BT',
+    url: (kw, loc, emp) => {
+      return `https://www.baitoru.com/search/?keyword=${enc(kw)}&pref=${enc(loc)}`;
+    }
+  },
+  {
+    id: 'glassdoor',
+    name: 'Glassdoor',
+    desc: '口コミ・年収情報付き求人',
+    color: '#0caa41',
+    bg: 'rgba(12,170,65,0.12)',
+    abbr: 'GL',
+    url: (kw, loc, emp) => {
+      return `https://www.glassdoor.jp/Job/japan-${encodeURIComponent((kw||'').toLowerCase().replace(/\s+/g,'-'))}-jobs-SRCH_IL.0,5_IN123_KO6,${6+(kw||'').length}.htm`;
+    }
+  },
+  {
+    id: 'linkedin',
+    name: 'LinkedIn',
+    desc: 'グローバル・外資系求人',
+    color: '#0077b5',
+    bg: 'rgba(0,119,181,0.12)',
+    abbr: 'LI',
+    url: (kw, loc, emp) => {
+      return `https://www.linkedin.com/jobs/search/?keywords=${enc(kw)}&location=${enc(loc||'Japan')}`;
+    }
+  },
+];
+
+function enc(s) { return encodeURIComponent(s || ''); }
+
+let selected = new Set(SITES.map(s => s.id));
+let allSelected = true;
+let searchResults = [];
+
+// Build site chips
+const grid = document.getElementById('sitesGrid');
+SITES.forEach(site => {
+  const chip = document.createElement('label');
+  chip.className = 'site-chip active';
+  chip.dataset.id = site.id;
+  chip.innerHTML = `
+    <input type="checkbox" checked>
+    <span class="dot"></span>
+    <span>${site.name}</span>
+  `;
+  chip.addEventListener('click', (e) => {
+    e.preventDefault();
+    if (selected.has(site.id)) {
+      selected.delete(site.id);
+      chip.classList.remove('active');
+    } else {
+      selected.add(site.id);
+      chip.classList.add('active');
+    }
+    updateToggleBtn();
+  });
+  grid.appendChild(chip);
+});
+
+document.getElementById('toggleAll').addEventListener('click', () => {
+  const chips = document.querySelectorAll('.site-chip');
+  if (selected.size === SITES.length) {
+    selected.clear();
+    chips.forEach(c => c.classList.remove('active'));
+  } else {
+    SITES.forEach(s => selected.add(s.id));
+    chips.forEach(c => c.classList.add('active'));
+  }
+  updateToggleBtn();
+});
+
+function updateToggleBtn() {
+  document.getElementById('toggleAll').textContent =
+    selected.size === SITES.length ? 'すべて解除' : 'すべて選択';
+}
+
+document.getElementById('keyword').addEventListener('keydown', e => {
+  if (e.key === 'Enter') doSearch();
+});
+document.getElementById('location').addEventListener('keydown', e => {
+  if (e.key === 'Enter') doSearch();
+});
+
+function doSearch() {
+  const kw = document.getElementById('keyword').value.trim();
+  const loc = document.getElementById('location').value.trim();
+  const emp = document.getElementById('employment').value;
+
+  if (!kw && !loc) {
+    document.getElementById('keyword').focus();
+    return;
+  }
+
+  const matchedSites = SITES.filter(s => selected.has(s.id));
+  if (!matchedSites.length) return;
+
+  searchResults = matchedSites.map(site => ({
+    ...site,
+    href: site.url(kw, loc, emp)
+  }));
+
+  renderResults(kw, loc);
+}
+
+function renderResults(kw, loc) {
+  const section = document.getElementById('resultsSection');
+  const list = document.getElementById('resultsList');
+  const count = document.getElementById('resultCount');
+
+  section.classList.remove('hidden');
+  list.innerHTML = '';
+  count.textContent = `${searchResults.length}サイト`;
+
+  searchResults.forEach((site, i) => {
+    const card = document.createElement('a');
+    card.className = 'result-card';
+    card.href = site.href;
+    card.target = '_blank';
+    card.rel = 'noopener noreferrer';
+    card.style.animationDelay = `${i * 0.05}s`;
+    card.innerHTML = `
+      <div class="site-icon" style="background:${site.bg};color:${site.color};">${site.abbr}</div>
+      <div class="result-info">
+        <div class="result-site-name" style="color:${site.color}">${site.name}</div>
+        <div class="result-desc">${site.desc}</div>
+      </div>
+      <div class="result-arrow">
+        <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path d="M5 12h14M12 5l7 7-7 7"/>
+        </svg>
+      </div>
+    `;
+    list.appendChild(card);
+  });
+
+  section.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+document.getElementById('openAllBtn').addEventListener('click', () => {
+  const notice = document.getElementById('popupNotice');
+  notice.classList.remove('visible');
+
+  let blocked = false;
+  searchResults.forEach((site, i) => {
+    setTimeout(() => {
+      const w = window.open(site.href, '_blank');
+      if (!w || w.closed || typeof w.closed === 'undefined') {
+        blocked = true;
+      }
+      if (i === searchResults.length - 1 && blocked) {
+        notice.classList.add('visible');
+      }
+    }, i * 150);
+  });
+});
+
+updateToggleBtn();
+</script>
+</body>
+</html>
